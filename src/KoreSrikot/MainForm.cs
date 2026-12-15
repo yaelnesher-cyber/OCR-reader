@@ -16,6 +16,12 @@ public class MainForm : Form
     readonly ColorButton settingsButton = new() { Text = "הגד&רות", AutoSize = true, AccessibleDescription = "F2" };
     readonly TextBox status = new() { ReadOnly = true, Dock = DockStyle.Top, AccessibleName = "מצב", BackColor = SystemColors.Window, TabStop = true };
     readonly ProgressBar progress = new() { Dock = DockStyle.Top, Height = 36, Minimum = 0, Maximum = 1, AccessibleName = "התקדמות ההמרה", Visible = false };
+    readonly LinkLabel savedLink = new()
+    {
+        Dock = DockStyle.Top, AutoSize = true, Visible = false, Font = new Font("Arial", 26, FontStyle.Bold), Padding = new Padding(10),
+        LinkColor = Color.FromArgb(0, 74, 153), ActiveLinkColor = Color.FromArgb(170, 28, 22), TabStop = true, AccessibleName = "פתיחת הקובץ ששמרתי"
+    };
+    string? savedPath;
     readonly TextBox textView = new()
     {
         ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, WordWrap = true,
@@ -49,10 +55,12 @@ public class MainForm : Form
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
         bar.Controls.AddRange([openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton]);
         Controls.Add(textView);
+        Controls.Add(savedLink);
         Controls.Add(progress);
         Controls.Add(status);
         Controls.Add(bar);
 
+        savedLink.LinkClicked += (_, _) => OpenSaved();
         openButton.Click += (_, _) => ChooseFiles();
         saveButton.Click += (_, _) => SaveAs();
         copyButton.Click += (_, _) => CopyAll();
@@ -82,6 +90,7 @@ public class MainForm : Form
         {
             case Keys.Control | Keys.O: ChooseFiles(); return true;
             case Keys.Control | Keys.S: if (saveButton.Enabled) SaveAs(); return true;
+            case Keys.Control | Keys.Enter: if (savedPath != null) OpenSaved(); return true;
             case Keys.F5: if (resumeButton.Enabled) resumeButton.PerformClick(); return true;
             case Keys.F2: ShowSettings(); return true;
             case Keys.Escape: if (Busy) { cts!.Cancel(); return true; } break;
@@ -157,6 +166,8 @@ public class MainForm : Form
         pages = new string?[source.Count];
         Text = $"{AppName} - {source.DisplayName}";
         textView.Text = "";
+        savedLink.Visible = false;
+        savedPath = null;
         await RunAsync();
     }
 
@@ -245,7 +256,12 @@ public class MainForm : Form
         if (settings.AutoSaveWord)
         {
             var saved = AutoSave();
-            msg += saved != null ? $" נשמר קובץ וורד בשם {Path.GetFileName(saved)} בתיקייה {Path.GetDirectoryName(saved)}." : " לא הצלחתי לשמור אוטומטית, אפשר לשמור עם Control+S.";
+            if (saved != null)
+            {
+                ShowSavedLink(saved);
+                msg += $" {savedLink.Text.Replace("לחצו כאן", "אפשר ללחוץ על הקישור מתחת לפס ההתקדמות, או על Control+Enter,")}.";
+            }
+            else msg += " לא הצלחתי לשמור אוטומטית, אפשר לשמור עם Control+S.";
         }
         SetStatus(msg, speak: false);
         Announcer.Say(textView, msg, important: true);
@@ -286,15 +302,38 @@ public class MainForm : Form
         resumeButton.Enabled = !Busy && source != null && pages.Any(p => p == null);
     }
 
+    /// <summary>Friendly name like "המרת טקסט 15.12.26".</summary>
+    static string FriendlyName() => "המרת טקסט " + DateTime.Now.ToString("dd.MM.yy");
+
+    /// <summary>The user's Downloads folder (where Windows really keeps it, even if it was moved).</summary>
+    static string DownloadsFolder()
+    {
+        try
+        {
+            var id = new Guid("374DE290-123F-4565-9164-39C4925E467B");
+            if (SHGetKnownFolderPath(ref id, 0, IntPtr.Zero, out var p) == 0)
+            {
+                string path = System.Runtime.InteropServices.Marshal.PtrToStringUni(p)!;
+                System.Runtime.InteropServices.Marshal.FreeCoTaskMem(p);
+                return path;
+            }
+        }
+        catch { }
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    static extern int SHGetKnownFolderPath(ref Guid rfid, uint flags, IntPtr token, out IntPtr path);
+
     string? AutoSave()
     {
-        if (source == null) return null;
-        string name = Path.GetFileNameWithoutExtension(source.BaseFilePath) + " - טקסט";
-        foreach (var dir in new[] { Path.GetDirectoryName(source.BaseFilePath), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) })
+        string name = FriendlyName();
+        foreach (var dir in new[] { DownloadsFolder(), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) })
         {
             if (string.IsNullOrEmpty(dir)) continue;
             try
             {
+                Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, name + ".docx");
                 for (int n = 2; File.Exists(path); n++) path = Path.Combine(dir, $"{name} ({n}).docx");
                 Export.SaveWord(path, pages);
@@ -305,13 +344,31 @@ public class MainForm : Form
         return null;
     }
 
+    void ShowSavedLink(string path)
+    {
+        savedPath = path;
+        string folder = string.Equals(Path.GetDirectoryName(path), DownloadsFolder(), StringComparison.OrdinalIgnoreCase) ? "בתיקיית ההורדות" : "בתיקיית המסמכים";
+        string name = Path.GetFileNameWithoutExtension(path);
+        savedLink.Text = $"הקובץ \"{name}\" נשמר {folder}. לחצו כאן כדי לפתוח אותו בוורד";
+        savedLink.LinkArea = new LinkArea(0, savedLink.Text.Length);
+        savedLink.Visible = true;
+    }
+
+    void OpenSaved()
+    {
+        if (savedPath == null || !File.Exists(savedPath)) { ShowError("הקובץ כבר לא נמצא במקום שבו נשמר."); return; }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(savedPath) { UseShellExecute = true }); }
+        catch (Exception ex) { ShowError("לא הצלחתי לפתוח את הקובץ. " + ex.Message); }
+    }
+
     void SaveAs()
     {
         using var dlg = new SaveFileDialog
         {
             Title = "שמירת הטקסט",
             Filter = "מסמך Word|*.docx|קובץ טקסט|*.txt",
-            FileName = source == null ? "טקסט" : Path.GetFileNameWithoutExtension(source.BaseFilePath) + " - טקסט",
+            FileName = FriendlyName(),
+            InitialDirectory = DownloadsFolder(),
         };
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try
@@ -334,6 +391,7 @@ public class MainForm : Form
         "Control+O פתיחת קובץ. אפשר לבחור PDF סרוק או כמה צילומים ביחד.\n" +
         "התוכנה ממירה עמוד אחרי עמוד. אפשר להתחיל לקרוא כשהעמוד הראשון מוכן.\n" +
         "בתחילת כל עמוד יש שורה \"עמוד\" ומספר.\n" +
+        "בסוף ההמרה נשמר קובץ וורד בשם \"המרת טקסט\" ותאריך בתיקיית ההורדות. Control+Enter פותח אותו.\n" +
         "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
         "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
         "Control ופלוס מגדיל את הטקסט, Control ומינוס מקטין, Control ואפס מחזיר לגודל הרגיל.\n" +

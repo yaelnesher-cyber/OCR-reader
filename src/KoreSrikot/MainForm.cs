@@ -31,13 +31,17 @@ public class MainForm : Form
         Text = AppName;
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
-        Font = new Font("Arial", 14);
-        Size = new Size(1000, 750);
+        Font = new Font("Arial", 18);
+        Size = new Size(1300, 900);
         StartPosition = FormStartPosition.CenterScreen;
+        WindowState = FormWindowState.Maximized;
+        textView.Font = new Font("Arial", 22);
+        foreach (var b in new[] { openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton })
+        { b.Padding = new Padding(10, 6, 10, 6); b.Margin = new Padding(6); }
         KeyPreview = true;
         AllowDrop = true;
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
         bar.Controls.AddRange([openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton]);
         Controls.Add(textView);
         Controls.Add(status);

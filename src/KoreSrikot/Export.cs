@@ -42,9 +42,10 @@ public static class Export
 
     static Paragraph Para(string text, string? style)
     {
-        var pPr = new ParagraphProperties(new BiDi(), new Justification { Val = JustificationValues.Right });
+        // In a right-to-left paragraph Word treats "left"/"right" as start/end, so no alignment is set: BiDi alone aligns it to the right.
+        var pPr = new ParagraphProperties(new BiDi());
         if (style != null) pPr.PrependChild(new ParagraphStyleId { Val = style });
-        var run = new Run(new RunProperties(new RightToLeftText()), new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+        var run = new Run(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
         return new Paragraph(pPr, run);
     }
 

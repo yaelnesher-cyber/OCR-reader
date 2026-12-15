@@ -8,13 +8,14 @@ public class MainForm : Form
     const MessageBoxOptions Rtl = MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign;
 
     readonly Settings settings = Settings.Load();
-    readonly Button openButton = new() { Text = "&פתח קובץ", AutoSize = true, AccessibleDescription = "Control+O. PDF סרוק או צילומי עמודים" };
-    readonly Button saveButton = new() { Text = "&שמור בשם", AutoSize = true, AccessibleDescription = "Control+S. וורד או טקסט", Enabled = false };
-    readonly Button copyButton = new() { Text = "&העתק הכל", AutoSize = true, Enabled = false };
-    readonly Button resumeButton = new() { Text = "ה&משך המרה", AutoSize = true, AccessibleDescription = "F5", Enabled = false };
-    readonly Button stopButton = new() { Text = "&עצור", AutoSize = true, AccessibleDescription = "Escape", Enabled = false };
-    readonly Button settingsButton = new() { Text = "הגד&רות", AutoSize = true, AccessibleDescription = "F2" };
+    readonly ColorButton openButton = new() { Text = "&פתח קובץ", AutoSize = true, AccessibleDescription = "Control+O. PDF סרוק או צילומי עמודים" };
+    readonly ColorButton saveButton = new() { Text = "&שמור בשם", AutoSize = true, AccessibleDescription = "Control+S. וורד או טקסט", Enabled = false };
+    readonly ColorButton copyButton = new() { Text = "&העתק הכל", AutoSize = true, Enabled = false };
+    readonly ColorButton resumeButton = new() { Text = "ה&משך המרה", AutoSize = true, AccessibleDescription = "F5", Enabled = false };
+    readonly ColorButton stopButton = new() { Text = "&עצור", AutoSize = true, AccessibleDescription = "Escape", Enabled = false };
+    readonly ColorButton settingsButton = new() { Text = "הגד&רות", AutoSize = true, AccessibleDescription = "F2" };
     readonly TextBox status = new() { ReadOnly = true, Dock = DockStyle.Top, AccessibleName = "מצב", BackColor = SystemColors.Window, TabStop = true };
+    readonly ProgressBar progress = new() { Dock = DockStyle.Top, Height = 36, Minimum = 0, Maximum = 1, AccessibleName = "התקדמות ההמרה", Visible = false };
     readonly TextBox textView = new()
     {
         ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, WordWrap = true,
@@ -35,12 +36,12 @@ public class MainForm : Form
         Size = new Size(1300, 900);
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Maximized;
-        UiStyle.Button(openButton, UiStyle.Blue, 22);
-        UiStyle.Button(saveButton, UiStyle.Green, 22);
-        UiStyle.Button(copyButton, UiStyle.Purple, 22);
-        UiStyle.Button(resumeButton, UiStyle.Teal, 22);
-        UiStyle.Button(stopButton, UiStyle.Red, 22);
-        UiStyle.Button(settingsButton, UiStyle.Gray, 22);
+        openButton.Style(UiStyle.Blue, 22);
+        saveButton.Style(UiStyle.Green, 22);
+        copyButton.Style(UiStyle.Purple, 22);
+        resumeButton.Style(UiStyle.Teal, 22);
+        stopButton.Style(UiStyle.Red, 22);
+        settingsButton.Style(UiStyle.Gray, 22);
         ApplyTextSize();
         KeyPreview = true;
         AllowDrop = true;
@@ -48,6 +49,7 @@ public class MainForm : Form
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
         bar.Controls.AddRange([openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton]);
         Controls.Add(textView);
+        Controls.Add(progress);
         Controls.Add(status);
         Controls.Add(bar);
 
@@ -172,6 +174,11 @@ public class MainForm : Form
         string? stopReason = null;
         var lastCall = DateTime.MinValue;
         var minGap = settings.Engine == EngineKind.Gemini ? TimeSpan.FromSeconds(4) : TimeSpan.Zero;
+        progress.Maximum = total;
+        progress.Value = pages.Count(p => p != null);
+        progress.Visible = true;
+        var beeper = settings.ProgressBeeps ? new ProgressBeeper() : null;
+        if (beeper != null) beeper.Fraction = (double)progress.Value / total;
 
         try
         {
@@ -204,6 +211,8 @@ public class MainForm : Form
                 }
 
                 RefreshText();
+                progress.Value = pages.Count(p => p != null);
+                if (beeper != null) beeper.Fraction = (double)progress.Value / total;
                 if (!focusedText)
                 {
                     focusedText = true;
@@ -218,6 +227,7 @@ public class MainForm : Form
         catch (Exception ex) { stopReason = "קרתה שגיאה: " + ex.Message; }
         finally
         {
+            beeper?.Dispose();
             cts.Dispose();
             cts = null;
             UpdateButtons();
@@ -327,7 +337,7 @@ public class MainForm : Form
         "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
         "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
         "Control ופלוס מגדיל את הטקסט, Control ומינוס מקטין, Control ואפס מחזיר לגודל הרגיל.\n" +
-        "F2 הגדרות, שם בוחרים מנוע ומכניסים מפתח.",
+        "F2 הגדרות, שם בוחרים מנוע, מכניסים מפתח ואפשר לכבות את הצפצופים.",
         "עזרה", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
 
     void SetStatus(string text, bool speak = true)

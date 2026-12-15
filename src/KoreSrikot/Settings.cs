@@ -16,6 +16,7 @@ public class Settings
     public string ClaudeModel { get; set; } = "claude-opus-5-5";
     public bool AutoSaveWord { get; set; } = true;
     public int TextSize { get; set; } = 26;
+    public bool ProgressBeeps { get; set; } = true;
 
     static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KoreSrikot");
     static string FilePath => Path.Combine(Dir, "settings.json");

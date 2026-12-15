@@ -9,6 +9,7 @@ public class SettingsForm : Form
     readonly RadioButton claudeRadio = new() { Text = "&Claude: בתשלום לפי עמוד, הכי מדויק", AutoSize = true };
     readonly TextBox geminiKey = new() { Width = 900, AccessibleName = "מפתח Gemini" };
     readonly TextBox claudeKey = new() { Width = 900, AccessibleName = "מפתח Claude" };
+    readonly CheckBox beeps = new() { Text = "&צפצופי התקדמות בזמן ההמרה, שמאיצים לקראת הסוף", AutoSize = true };
     readonly CheckBox autoSave = new() { Text = "לשמור &קובץ וורד אוטומטית בסוף ההמרה, ליד הקובץ המקורי", AutoSize = true };
 
     public SettingsForm(Settings settings)
@@ -38,18 +39,18 @@ public class SettingsForm : Form
                  + "Claude: משלמים לבד לפי שימוש, בערך 3 סנט לעמוד, דרך חשבון ב-platform.claude.com. התוכן לא משמש לאימון."
         };
 
-        var getGemini = new Button { Text = "קבלת מפתח Gemini חינם באתר של גוגל", AutoSize = true, Padding = new Padding(10, 6, 10, 6) };
+        var getGemini = new ColorButton { Text = "קבלת מפתח Gemini חינם באתר של גוגל", AutoSize = true, Padding = new Padding(10, 6, 10, 6) };
         getGemini.Click += (_, _) => OpenUrl("https://aistudio.google.com/apikey");
-        var getClaude = new Button { Text = "קבלת מפתח Claude באתר של Anthropic", AutoSize = true, Padding = new Padding(10, 6, 10, 6) };
+        var getClaude = new ColorButton { Text = "קבלת מפתח Claude באתר של Anthropic", AutoSize = true, Padding = new Padding(10, 6, 10, 6) };
         getClaude.Click += (_, _) => OpenUrl("https://platform.claude.com/settings/keys");
 
-        var ok = new Button { Text = "אישור", DialogResult = DialogResult.OK, AutoSize = true, Padding = new Padding(20, 6, 20, 6) };
-        var cancel = new Button { Text = "ביטול", DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new Padding(20, 6, 20, 6) };
+        var ok = new ColorButton { Text = "אישור", DialogResult = DialogResult.OK, AutoSize = true, Padding = new Padding(20, 6, 20, 6) };
+        var cancel = new ColorButton { Text = "ביטול", DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new Padding(20, 6, 20, 6) };
         ok.Click += (_, _) => SaveAndClose();
-        UiStyle.Button(getGemini, UiStyle.Blue, 20);
-        UiStyle.Button(getClaude, UiStyle.Purple, 20);
-        UiStyle.Button(ok, UiStyle.Green, 20);
-        UiStyle.Button(cancel, UiStyle.Gray, 20);
+        getGemini.Style(UiStyle.Blue, 20);
+        getClaude.Style(UiStyle.Purple, 20);
+        ok.Style(UiStyle.Green, 20);
+        cancel.Style(UiStyle.Gray, 20);
         AcceptButton = ok;
         CancelButton = cancel;
 
@@ -64,6 +65,7 @@ public class SettingsForm : Form
         grid.Controls.Add(claudeKey);
         grid.Controls.Add(getClaude);
         grid.Controls.Add(autoSave);
+        grid.Controls.Add(beeps);
         var buttons = new FlowLayoutPanel { AutoSize = true };
         buttons.Controls.AddRange([ok, cancel]);
         grid.Controls.Add(buttons);
@@ -74,6 +76,7 @@ public class SettingsForm : Form
         geminiKey.Text = settings.GeminiKey;
         claudeKey.Text = settings.ClaudeKey;
         autoSave.Checked = settings.AutoSaveWord;
+        beeps.Checked = settings.ProgressBeeps;
     }
 
     void SaveAndClose()
@@ -92,6 +95,7 @@ public class SettingsForm : Form
         settings.GeminiKey = geminiKey.Text;
         settings.ClaudeKey = claudeKey.Text;
         settings.AutoSaveWord = autoSave.Checked;
+        settings.ProgressBeeps = beeps.Checked;
         settings.Save();
     }
 

@@ -1,5 +1,9 @@
 # Textify
 
+ממיר טקסטים סרוקים וקבצי PDF בעברית ובאנגלית, כולל מתמטיקה ותיאור תמונות, ויוצר קובץ וורד נגיש עם כותרת לכל עמוד.
+
+**דף ההורדה:** https://yaelnesher-cyber.github.io/OCR-reader/
+
 מגדלאור - רואים אחרת
 
 Windows app that turns scanned Hebrew PDFs and phone photos of pages into plain text for screen reader users (NVDA, JAWS, Narrator).

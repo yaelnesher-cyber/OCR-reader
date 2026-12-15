@@ -11,7 +11,7 @@
     <AssemblyName>Textify</AssemblyName>
     <Product>Textify</Product>
     <Company>מגדלאור</Company>
-    <Version>0.12.0</Version>
+    <Version>0.13.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\*.png" LogicalName="%(Filename)%(Extension)" />

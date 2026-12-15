@@ -5,6 +5,7 @@ namespace Textify;
 public class MainForm : Form
 {
     const string AppName = "Textify";
+    static readonly string VersionText = "גרסה " + (typeof(MainForm).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}" : "");
     const string Tagline = "מגדלאור - רואים אחרת";
     const MessageBoxOptions Rtl = MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign;
 
@@ -37,7 +38,7 @@ public class MainForm : Form
 
     public MainForm(string[] args)
     {
-        Text = AppName;
+        Text = $"{AppName} {VersionText}";
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
         Font = new Font("Arial", 22);
@@ -205,7 +206,7 @@ public class MainForm : Form
         }
         if (source.Count == 0) { ShowError("לא נמצאו עמודים בקובץ."); return; }
         pages = new string?[source.Count];
-        Text = $"{AppName} - {source.DisplayName}";
+        Text = $"{AppName} {VersionText} - {source.DisplayName}";
         textView.Text = "";
         savedLink.Visible = false;
         savedPath = null;
@@ -444,7 +445,7 @@ public class MainForm : Form
         "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
         "Control ופלוס מגדיל את הטקסט, Control ומינוס מקטין, Control ואפס מחזיר לגודל הרגיל.\n" +
         "F2 הגדרות, שם מכניסים מפתח, בודקים צליל ואפשר לכבות את הצפצופים.",
-        $"{AppName}. {Tagline}", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
+        $"{AppName} {VersionText}. {Tagline}", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
 
     void SetStatus(string text, bool speak = true)
     {

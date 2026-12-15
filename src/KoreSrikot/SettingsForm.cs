@@ -10,7 +10,11 @@ public class SettingsForm : Form
     readonly TextBox geminiKey = new() { Width = 900, AccessibleName = "מפתח Gemini" };
     readonly TextBox claudeKey = new() { Width = 900, AccessibleName = "מפתח Claude" };
     readonly CheckBox beeps = new() { Text = "&צפצופי התקדמות בזמן ההמרה, שמאיצים לקראת הסוף", AutoSize = true };
-    readonly CheckBox autoSave = new() { Text = "לשמור &קובץ וורד אוטומטית בסוף ההמרה, ליד הקובץ המקורי", AutoSize = true };
+    readonly ColorButton testSound = new() { Text = "&בדיקת צליל" };
+    readonly CheckBox autoSave = new() { Text = "לשמור &קובץ וורד אוטומטית בסוף ההמרה, בתיקיית ההורדות", AutoSize = true };
+
+    /// <summary>Claude is hidden for now (Yael, 15 Dec 2026). Set to true to bring the option back; the engine code is unchanged.</summary>
+    public const bool ShowClaude = false;
 
     public SettingsForm(Settings settings)
     {
@@ -34,9 +38,9 @@ public class SettingsForm : Form
         var privacy = new TextBox
         {
             ReadOnly = true, Multiline = true, Width = 900, Height = 230, TabStop = true, BackColor = SystemColors.Window,
-            AccessibleName = "הסבר על המנועים",
+            AccessibleName = ShowClaude ? "הסבר על המנועים" : "הסבר על המפתח",
             Text = "Gemini בחינם: צריך רק חשבון גוגל, בלי כרטיס אשראי. גוגל רשאית להשתמש בתוכן כדי לשפר את השירותים שלה, ולכן לא מכניסים מסמכים אישיים. מגיל 18 בלבד. "
-                 + "Claude: משלמים לבד לפי שימוש, בערך 3 סנט לעמוד, דרך חשבון ב-platform.claude.com. התוכן לא משמש לאימון."
+                 + (ShowClaude ? "Claude: משלמים לבד לפי שימוש, בערך 3 סנט לעמוד, דרך חשבון ב-platform.claude.com. התוכן לא משמש לאימון." : "")
         };
 
         var getGemini = new ColorButton { Text = "קבלת מפתח Gemini חינם באתר של גוגל", AutoSize = true, Padding = new Padding(10, 6, 10, 6) };
@@ -51,21 +55,27 @@ public class SettingsForm : Form
         getClaude.Style(UiStyle.Purple, 20);
         ok.Style(UiStyle.Green, 20);
         cancel.Style(UiStyle.Gray, 20);
+        testSound.Style(UiStyle.Teal, 20);
+        testSound.Click += (_, _) => TestSound();
         AcceptButton = ok;
         CancelButton = cancel;
 
         var grid = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
         // Label directly before its text box in tab order gives the box its spoken name.
-        grid.Controls.Add(engineBox);
+        if (ShowClaude) grid.Controls.Add(engineBox);
         grid.Controls.Add(privacy);
         grid.Controls.Add(new Label { Text = "מפתח &Gemini:", AutoSize = true });
         grid.Controls.Add(geminiKey);
         grid.Controls.Add(getGemini);
-        grid.Controls.Add(new Label { Text = "מפתח C&laude:", AutoSize = true });
-        grid.Controls.Add(claudeKey);
-        grid.Controls.Add(getClaude);
+        if (ShowClaude)
+        {
+            grid.Controls.Add(new Label { Text = "מפתח C&laude:", AutoSize = true });
+            grid.Controls.Add(claudeKey);
+            grid.Controls.Add(getClaude);
+        }
         grid.Controls.Add(autoSave);
         grid.Controls.Add(beeps);
+        grid.Controls.Add(testSound);
         var buttons = new FlowLayoutPanel { AutoSize = true };
         buttons.Controls.AddRange([ok, cancel]);
         grid.Controls.Add(buttons);
@@ -81,7 +91,7 @@ public class SettingsForm : Form
 
     void SaveAndClose()
     {
-        var engine = claudeRadio.Checked ? EngineKind.Claude : EngineKind.Gemini;
+        var engine = ShowClaude && claudeRadio.Checked ? EngineKind.Claude : EngineKind.Gemini;
         string key = engine == EngineKind.Gemini ? geminiKey.Text : claudeKey.Text;
         if (string.IsNullOrWhiteSpace(key))
         {
@@ -97,6 +107,16 @@ public class SettingsForm : Form
         settings.AutoSaveWord = autoSave.Checked;
         settings.ProgressBeeps = beeps.Checked;
         settings.Save();
+    }
+
+    void TestSound()
+    {
+        string? error = null;
+        foreach (int f in new[] { 440, 720, 1000 })
+            error ??= ProgressBeeper.Play(f, 200);
+        if (error != null)
+            MessageBox.Show(this, "לא הצלחתי להשמיע צליל. אם תשלחו לי את הקובץ log.txt מהתיקייה " + Path.GetDirectoryName(Log.FilePath) + " אוכל לבדוק למה.\n\n" + error,
+                "בדיקת צליל", MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
     }
 
     static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });

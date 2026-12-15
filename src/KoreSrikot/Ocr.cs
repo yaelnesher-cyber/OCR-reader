@@ -27,7 +27,7 @@ public static class Prompt
 {
     public const string Instructions = """
         You transcribe one scanned or photographed page for a blind reader who uses a screen reader.
-        Output only the text of the main page, exactly as printed, in natural reading order. The text is usually Hebrew, sometimes with English or math.
+        Output only the text of the main page, exactly as printed, in natural reading order. The page may be in Hebrew, in English, in another language, or mixed. Keep every word in the language it is printed in.
         Do not translate, summarize, correct, shorten or reword anything. Keep every word, including spelling mistakes in the source.
         Ignore cut off fragments of a neighbouring or facing page at the edges of the photo, and ignore fingers, shadows and page curl.
         Put each heading and each paragraph on its own line. Join lines that were broken only because the printed line ended.

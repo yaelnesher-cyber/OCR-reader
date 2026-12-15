@@ -1,4 +1,4 @@
-using System.Media;
+using System.Runtime.InteropServices;
 
 namespace KoreSrikot;
 
@@ -27,14 +27,31 @@ public sealed class ProgressBeeper : IDisposable
             double f = Volatile.Read(ref fraction);
             int interval = (int)(2500 - 2100 * f);   // every 2.5 seconds at the start, every 0.4 seconds near the end
             int pitch = (int)(440 + 560 * f);        // rising tone, 440 to 1000 Hz
-            try
-            {
-                using var wav = Tone(pitch, 90);
-                using var player = new SoundPlayer(wav);
-                player.PlaySync();
-            }
-            catch { }
+            Play(pitch, 90);
             for (int waited = 90; waited < interval && running; waited += 50) Thread.Sleep(50);
+        }
+    }
+
+    const uint SND_SYNC = 0x0000, SND_NODEFAULT = 0x0002, SND_MEMORY = 0x0004;
+
+    [DllImport("winmm.dll", SetLastError = true)]
+    static extern bool PlaySound(byte[] sound, IntPtr module, uint flags);
+
+    /// <summary>Plays one tone and waits until it ends. Returns null on success, or the reason it failed (also written to the log).</summary>
+    public static string? Play(int frequency, int milliseconds)
+    {
+        try
+        {
+            using var wav = Tone(frequency, milliseconds);
+            if (PlaySound(wav.ToArray(), IntPtr.Zero, SND_MEMORY | SND_SYNC | SND_NODEFAULT)) return null;
+            string why = $"PlaySound failed, Windows error {Marshal.GetLastWin32Error()}";
+            Log.Write(why);
+            return why;
+        }
+        catch (Exception ex)
+        {
+            Log.Write("PlaySound exception: " + ex);
+            return ex.Message;
         }
     }
 

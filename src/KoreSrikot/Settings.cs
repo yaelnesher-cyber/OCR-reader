@@ -41,7 +41,8 @@ public class Settings
     public string GeminiKey { get => Unprotect(GeminiKeyProtected); set => GeminiKeyProtected = Protect(value); }
     public string ClaudeKey { get => Unprotect(ClaudeKeyProtected); set => ClaudeKeyProtected = Protect(value); }
 
-    public string ActiveKey => Engine == EngineKind.Gemini ? GeminiKey : ClaudeKey;
+    public EngineKind ActiveEngine => SettingsForm.ShowClaude ? Engine : EngineKind.Gemini;
+    public string ActiveKey => ActiveEngine == EngineKind.Gemini ? GeminiKey : ClaudeKey;
 
     static string Protect(string plain)
     {

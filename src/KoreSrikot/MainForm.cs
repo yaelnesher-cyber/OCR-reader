@@ -184,7 +184,7 @@ public class MainForm : Form
         int total = pages.Length;
         string? stopReason = null;
         var lastCall = DateTime.MinValue;
-        var minGap = settings.Engine == EngineKind.Gemini ? TimeSpan.FromSeconds(4) : TimeSpan.Zero;
+        var minGap = settings.ActiveEngine == EngineKind.Gemini ? TimeSpan.FromSeconds(4) : TimeSpan.Zero;
         progress.Maximum = total;
         progress.Value = pages.Count(p => p != null);
         progress.Visible = true;
@@ -271,7 +271,7 @@ public class MainForm : Form
     {
         string key = settings.ActiveKey;
         if (string.IsNullOrWhiteSpace(key)) { if (!ShowSettings()) return null; key = settings.ActiveKey; }
-        return settings.Engine == EngineKind.Gemini
+        return settings.ActiveEngine == EngineKind.Gemini
             ? new GeminiEngine(key, settings.GeminiModel)
             : new ClaudeEngine(key, settings.ClaudeModel);
     }
@@ -395,7 +395,7 @@ public class MainForm : Form
         "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
         "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
         "Control ופלוס מגדיל את הטקסט, Control ומינוס מקטין, Control ואפס מחזיר לגודל הרגיל.\n" +
-        "F2 הגדרות, שם בוחרים מנוע, מכניסים מפתח ואפשר לכבות את הצפצופים.",
+        "F2 הגדרות, שם מכניסים מפתח, בודקים צליל ואפשר לכבות את הצפצופים.",
         "עזרה", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
 
     void SetStatus(string text, bool speak = true)

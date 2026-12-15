@@ -3,12 +3,18 @@ using SkiaSharp;
 
 namespace Textify;
 
+/// <param name="Group">The file a page comes from, or null when everything comes from one file (then no file headings are needed).</param>
+public record PageLabel(string? Group, int Number, bool StartsGroup);
+
 /// <summary>Turns the files the user chose (one PDF, or several photos) into a list of page images.</summary>
 public class PageSource
 {
     const int MaxLongSide = 2000;
     readonly List<Func<byte[]>> pages = new();
+    readonly List<PageLabel> labels = new();
     public int Count => pages.Count;
+    /// <summary>For every page: which file it comes from and its number inside that file, as a PDF viewer shows it.</summary>
+    public IReadOnlyList<PageLabel> Labels => labels;
     public string DisplayName { get; }
     public string BaseFilePath { get; }
 
@@ -16,25 +22,39 @@ public class PageSource
     {
         var sorted = files.OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase).ToList();
         BaseFilePath = sorted[0];
-        DisplayName = sorted.Count == 1 ? Path.GetFileName(sorted[0]) : $"{sorted.Count} תמונות";
+        int pdfCount = 0;
+        bool lastWasPhoto = false;
+        int photoNo = 0, groups = 0;
         foreach (var file in sorted)
         {
             if (IsPdf(file))
             {
+                pdfCount++;
+                groups++;
+                lastWasPhoto = false;
                 var pdf = File.ReadAllBytes(file);
                 int n = Conversion.GetPageCount(pdf, null);
+                string name = Path.GetFileNameWithoutExtension(file);
                 for (int i = 0; i < n; i++)
                 {
                     int index = i;
                     pages.Add(() => RenderPdfPage(pdf, index));
+                    labels.Add(new PageLabel(name, i + 1, i == 0));
                 }
             }
             else
             {
+                // Consecutive photos are pages of one book, numbered on from each other.
+                if (!lastWasPhoto) { photoNo = 0; groups++; }
+                lastWasPhoto = true;
                 string path = file;
                 pages.Add(() => LoadImage(path));
+                labels.Add(new PageLabel("צילומים", ++photoNo, photoNo == 1));
             }
         }
+        if (groups <= 1) for (int i = 0; i < labels.Count; i++) labels[i] = labels[i] with { Group = null };
+        DisplayName = sorted.Count == 1 ? Path.GetFileName(sorted[0])
+            : pdfCount == 0 ? $"{sorted.Count} תמונות" : $"{sorted.Count} קבצים";
     }
 
     static bool IsPdf(string path)

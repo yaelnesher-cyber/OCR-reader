@@ -12,5 +12,5 @@ for (int i = 0; i < Math.Min(src.Count, 3); i++)
     texts.Add((i == 1 ? "PRINTED_PAGE: none\n" : $"PRINTED_PAGE: {186 + i}\n") + $"שורה ראשונה בעמוד {i + 1}\nf(x) = x^2 + 3 ≤ 5\n[איור: ציור של עץ]");
 }
 texts.Add(null);
-Export.SaveWord(Path.Combine(outDir, "out.docx"), texts);
-Export.SaveText(Path.Combine(outDir, "out.txt"), texts);
+Export.SaveWord(Path.Combine(outDir, "out.docx"), texts, src.Labels);
+Export.SaveText(Path.Combine(outDir, "out.txt"), texts, src.Labels);

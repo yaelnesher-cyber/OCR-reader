@@ -320,10 +320,15 @@ public class MainForm : Form
     void RefreshText()
     {
         var sb = new StringBuilder();
-        for (int i = 0; i < pages.Length; i++)
+        string? lastFile = null;
+        int i = -1;
+        foreach (var (_, heading, text) in Export.Blocks(pages, source?.Labels))
         {
+            i++;
             if (pages[i] == null) continue;
-            var (heading, text) = Export.Page(i, pages[i]);
+            string? file = source?.Labels[i].Group;
+            if (file != null && file != lastFile) sb.Append("קובץ: ").Append(file).Append("\r\n\r\n");
+            lastFile = file;
             sb.Append(heading).Append("\r\n");
             sb.Append(text.Replace("\n", "\r\n")).Append("\r\n\r\n");
         }
@@ -378,7 +383,7 @@ public class MainForm : Form
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, name + ".docx");
                 for (int n = 2; File.Exists(path); n++) path = Path.Combine(dir, $"{name} ({n}).docx");
-                Export.SaveWord(path, pages);
+                Export.SaveWord(path, pages, source?.Labels);
                 return path;
             }
             catch { }
@@ -415,8 +420,8 @@ public class MainForm : Form
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try
         {
-            if (dlg.FilterIndex == 2) Export.SaveText(dlg.FileName, pages);
-            else Export.SaveWord(dlg.FileName, pages);
+            if (dlg.FilterIndex == 2) Export.SaveText(dlg.FileName, pages, source?.Labels);
+            else Export.SaveWord(dlg.FileName, pages, source?.Labels);
             Announcer.Say(textView, "הקובץ נשמר.", important: true);
         }
         catch (Exception ex) { ShowError("השמירה נכשלה. " + ex.Message); }
@@ -432,7 +437,7 @@ public class MainForm : Form
     void ShowHelp() => MessageBox.Show(this,
         "Control+O פתיחת קובץ. אפשר לבחור PDF סרוק או כמה צילומים ביחד.\n" +
         "התוכנה ממירה עמוד אחרי עמוד. אפשר להתחיל לקרוא כשהעמוד הראשון מוכן.\n" +
-        "בתחילת כל עמוד יש שורה \"עמוד\" עם מספר העמוד בספר, ובסוגריים מספר העמוד בקובץ.\n" +
+        "בתחילת כל עמוד יש שורה \"עמוד\" עם מספר העמוד בספר, ובסוגריים מספר העמוד בקובץ. כשממירים כמה קבצים ביחד, לפני כל קובץ יש כותרת עם שמו, והמספור מתחיל מחדש. בוורד אפשר לקפוץ בין קבצים עם המקש 1.\n" +
         "בסוף ההמרה נשמר קובץ וורד בשם \"המרת טקסט\" ותאריך בתיקיית ההורדות. Control+Enter פותח אותו.\n" +
         "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
         "Control+M משתיק את צלילי ההתקדמות או מפעיל אותם שוב.\n" +

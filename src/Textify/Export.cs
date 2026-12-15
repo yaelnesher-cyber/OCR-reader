@@ -12,9 +12,20 @@ public static class Export
 
     /// <summary>Splits a converted page into its heading and its text. The engine puts the page number printed in the book
     /// on the first line; the heading then shows the book's number first and the file's page number after it.</summary>
-    public static (string Heading, string Body) Page(int index, string? raw)
+    /// <summary>Every page with its headings. FileHeading is set on the first page of each file when several files were converted together.</summary>
+    public static IEnumerable<(string? FileHeading, string Heading, string Body)> Blocks(IReadOnlyList<string?> pages, IReadOnlyList<PageLabel>? labels)
     {
-        string fileNo = (index + 1).ToString();
+        for (int i = 0; i < pages.Count; i++)
+        {
+            var label = labels != null && i < labels.Count ? labels[i] : new PageLabel(null, i + 1, i == 0);
+            var (heading, body) = Page(label.Number, pages[i]);
+            yield return (label.Group != null && label.StartsGroup ? label.Group : null, heading, body);
+        }
+    }
+
+    public static (string Heading, string Body) Page(int number, string? raw)
+    {
+        string fileNo = number.ToString();
         if (raw == null) return (PageHeadingPrefix + fileNo + " בקובץ", "[העמוד עוד לא הומר]");
         var text = raw.Replace("\r\n", "\n").TrimStart();
         string? printed = null;
@@ -30,12 +41,12 @@ public static class Export
         return (heading, text);
     }
 
-    public static void SaveText(string path, IReadOnlyList<string?> pages)
+    public static void SaveText(string path, IReadOnlyList<string?> pages, IReadOnlyList<PageLabel>? labels = null)
     {
         var sb = new StringBuilder();
-        for (int i = 0; i < pages.Count; i++)
+        foreach (var (file, heading, text) in Blocks(pages, labels))
         {
-            var (heading, text) = Page(i, pages[i]);
+            if (file != null) { sb.AppendLine("קובץ: " + file); sb.AppendLine(); }
             sb.AppendLine(heading);
             sb.AppendLine(text);
             sb.AppendLine();
@@ -44,15 +55,15 @@ public static class Export
     }
 
     /// <summary>Word file, right to left, with every page as Heading 2 so screen reader users can jump between pages with H.</summary>
-    public static void SaveWord(string path, IReadOnlyList<string?> pages)
+    public static void SaveWord(string path, IReadOnlyList<string?> pages, IReadOnlyList<PageLabel>? labels = null)
     {
         using var doc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
         var main = doc.AddMainDocumentPart();
         AddStyles(main);
         var body = new Body();
-        for (int i = 0; i < pages.Count; i++)
+        foreach (var (file, heading, text) in Blocks(pages, labels))
         {
-            var (heading, text) = Page(i, pages[i]);
+            if (file != null) body.Append(Para("קובץ: " + file, "Heading1"));
             body.Append(Para(heading, "Heading2"));
             foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
                 if (line.Trim().Length > 0) body.Append(Para(line.TrimEnd(), null));
@@ -86,7 +97,12 @@ public static class Export
                 new StyleName { Val = "heading 2" }, new BasedOn { Val = "Normal" }, new NextParagraphStyle { Val = "Normal" }, new PrimaryStyle(),
                 new StyleParagraphProperties(new KeepNext(), new SpacingBetweenLines { Before = "240" }, new OutlineLevel { Val = 1 }),
                 new StyleRunProperties(new Bold(), new BoldComplexScript(), new FontSize { Val = "32" }, new FontSizeComplexScript { Val = "32" }))
-            { Type = StyleValues.Paragraph, StyleId = "Heading2" });
+            { Type = StyleValues.Paragraph, StyleId = "Heading2" },
+            new Style(
+                new StyleName { Val = "heading 1" }, new BasedOn { Val = "Normal" }, new NextParagraphStyle { Val = "Normal" }, new PrimaryStyle(),
+                new StyleParagraphProperties(new KeepNext(), new SpacingBetweenLines { Before = "480" }, new OutlineLevel { Val = 0 }),
+                new StyleRunProperties(new Bold(), new BoldComplexScript(), new FontSize { Val = "40" }, new FontSizeComplexScript { Val = "40" }))
+            { Type = StyleValues.Paragraph, StyleId = "Heading1" });
         part.Styles.Save();
     }
 }

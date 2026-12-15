@@ -7,7 +7,7 @@ namespace Textify;
 /// Every stretch without Hebrew letters that holds a Latin letter or a digit is cut out as a left-to-right piece.</summary>
 public static class Bidi
 {
-    public const char LRE = '‪', PDF = '‬';
+    public const char LRE = '\u202A', PDF = '\u202C', LRM = '\u200E';
 
     static bool IsHebrew(char c) => c is >= '֐' and <= '׿' or >= 'יִ' and <= 'ﭏ';
     static bool IsStrongLtr(char c) => char.IsLetterOrDigit(c) && !IsHebrew(c);
@@ -64,11 +64,14 @@ public static class Bidi
     {
         bool anyHebrew = false;
         foreach (char c in line) if (IsHebrew(c)) { anyHebrew = true; break; }
-        if (!anyHebrew) return line.Length > 0 && HasStrong(line) ? LRE + line + PDF : line;
+        if (!anyHebrew) return line.Length > 0 && HasStrong(line) ? Wrap(line) : line;
         var sb = new StringBuilder();
-        foreach (var (text, ltr) in Split(line)) sb.Append(ltr ? LRE + text + PDF : text);
+        foreach (var (text, ltr) in Split(line)) sb.Append(ltr ? Wrap(text) : text);
         return sb.ToString();
     }
+
+    // The Windows text box ignores embedding marks but obeys LRM, so both are used.
+    static string Wrap(string t) => $"{LRE}{LRM}{t}{LRM}{PDF}";
 
     static bool HasStrong(string s) { foreach (char c in s) if (IsStrongLtr(c)) return true; return false; }
 

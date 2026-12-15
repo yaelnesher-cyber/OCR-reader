@@ -323,8 +323,9 @@ public class MainForm : Form
         for (int i = 0; i < pages.Length; i++)
         {
             if (pages[i] == null) continue;
-            sb.Append(Export.PageHeadingPrefix).Append(i + 1).Append("\r\n");
-            sb.Append(pages[i]!.Replace("\r\n", "\n").Replace("\n", "\r\n")).Append("\r\n\r\n");
+            var (heading, text) = Export.Page(i, pages[i]);
+            sb.Append(heading).Append("\r\n");
+            sb.Append(text.Replace("\n", "\r\n")).Append("\r\n\r\n");
         }
         // Keep the reader's place: text is only added at the end, so the caret position stays valid.
         int start = textView.SelectionStart, length = textView.SelectionLength;
@@ -431,7 +432,7 @@ public class MainForm : Form
     void ShowHelp() => MessageBox.Show(this,
         "Control+O פתיחת קובץ. אפשר לבחור PDF סרוק או כמה צילומים ביחד.\n" +
         "התוכנה ממירה עמוד אחרי עמוד. אפשר להתחיל לקרוא כשהעמוד הראשון מוכן.\n" +
-        "בתחילת כל עמוד יש שורה \"עמוד\" ומספר.\n" +
+        "בתחילת כל עמוד יש שורה \"עמוד\" עם מספר העמוד בספר, ובסוגריים מספר העמוד בקובץ.\n" +
         "בסוף ההמרה נשמר קובץ וורד בשם \"המרת טקסט\" ותאריך בתיקיית ההורדות. Control+Enter פותח אותו.\n" +
         "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
         "Control+M משתיק את צלילי ההתקדמות או מפעיל אותם שוב.\n" +

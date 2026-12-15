@@ -8,14 +8,36 @@ namespace Textify;
 public static class Export
 {
     public const string PageHeadingPrefix = "עמוד ";
+    const string PrintedMarker = "PRINTED_PAGE:";
+
+    /// <summary>Splits a converted page into its heading and its text. The engine puts the page number printed in the book
+    /// on the first line; the heading then shows the book's number first and the file's page number after it.</summary>
+    public static (string Heading, string Body) Page(int index, string? raw)
+    {
+        string fileNo = (index + 1).ToString();
+        if (raw == null) return (PageHeadingPrefix + fileNo + " בקובץ", "[העמוד עוד לא הומר]");
+        var text = raw.Replace("\r\n", "\n").TrimStart();
+        string? printed = null;
+        if (text.StartsWith(PrintedMarker, StringComparison.OrdinalIgnoreCase))
+        {
+            int nl = text.IndexOf('\n');
+            string value = (nl < 0 ? text : text[..nl])[PrintedMarker.Length..].Trim();
+            text = nl < 0 ? "" : text[(nl + 1)..].TrimStart('\n');
+            if (value.Length > 0 && value.Length <= 12 && !value.Equals("none", StringComparison.OrdinalIgnoreCase)) printed = value;
+        }
+        if (text.Trim().Length == 0) text = "[עמוד ריק]";
+        string heading = printed != null ? $"{PageHeadingPrefix}{printed} (בקובץ {fileNo})" : $"{PageHeadingPrefix}{fileNo} בקובץ";
+        return (heading, text);
+    }
 
     public static void SaveText(string path, IReadOnlyList<string?> pages)
     {
         var sb = new StringBuilder();
         for (int i = 0; i < pages.Count; i++)
         {
-            sb.AppendLine(PageHeadingPrefix + (i + 1));
-            sb.AppendLine(pages[i] ?? "[העמוד עוד לא הומר]");
+            var (heading, text) = Page(i, pages[i]);
+            sb.AppendLine(heading);
+            sb.AppendLine(text);
             sb.AppendLine();
         }
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
@@ -30,8 +52,8 @@ public static class Export
         var body = new Body();
         for (int i = 0; i < pages.Count; i++)
         {
-            body.Append(Para(PageHeadingPrefix + (i + 1), "Heading2"));
-            var text = pages[i] ?? "[העמוד עוד לא הומר]";
+            var (heading, text) = Page(i, pages[i]);
+            body.Append(Para(heading, "Heading2"));
             foreach (var line in text.Replace("\r\n", "\n").Split('\n'))
                 if (line.Trim().Length > 0) body.Append(Para(line.TrimEnd(), null));
         }

@@ -27,13 +27,14 @@ public static class Prompt
 {
     public const string Instructions = """
         You transcribe one scanned or photographed page for a blind reader who uses a screen reader.
+        The very first line of your answer must be the page number printed on the page (in a header or footer), in the form PRINTED_PAGE: 187, or PRINTED_PAGE: none if no page number is printed. Do not repeat that page number anywhere else.
         Output only the text of the main page, exactly as printed, in natural reading order. The page may be in Hebrew, in English, in another language, or mixed. Keep every word in the language it is printed in.
         Do not translate, summarize, correct, shorten or reword anything. Keep every word, including spelling mistakes in the source.
         Ignore cut off fragments of a neighbouring or facing page at the edges of the photo, and ignore fingers, shadows and page curl.
         Put each heading and each paragraph on its own line. Join lines that were broken only because the printed line ended.
         Write math in a linear form that reads well aloud, for example f(x) = x^2 + 3 or a/b ≤ c. Keep every inequality sign pointing the same way as in the source.
         Write a table one row per line, cells separated by " | ".
-        For a figure, photo, diagram or drawing write one line in Hebrew: [איור: short description of what it shows]. Include any text that is part of the figure.
+        For a figure, photo, diagram, chart, slide or drawing, first write one line in Hebrew: [איור: short description of what it shows]. Then transcribe, in full and word for word, every piece of readable text inside it: labels, captions, paragraphs, and tables inside the image (one row per line, cells separated by " | "). Never write that the figure contains text or details without writing that text out.
         Put footnotes at the end of the page, each on its own line.
         Do not use Markdown, bullets or any formatting symbols, and add no comments of your own.
         If the page has no text write: [עמוד ריק]

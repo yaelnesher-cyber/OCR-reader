@@ -1,0 +1,309 @@
+using System.Text;
+
+namespace KoreSrikot;
+
+public class MainForm : Form
+{
+    const string AppName = "קורא סריקות";
+    const MessageBoxOptions Rtl = MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign;
+
+    readonly Settings settings = Settings.Load();
+    readonly Button openButton = new() { Text = "&פתח קובץ", AutoSize = true, AccessibleDescription = "Control+O. PDF סרוק או צילומי עמודים" };
+    readonly Button saveButton = new() { Text = "&שמור בשם", AutoSize = true, AccessibleDescription = "Control+S. וורד או טקסט", Enabled = false };
+    readonly Button copyButton = new() { Text = "&העתק הכל", AutoSize = true, Enabled = false };
+    readonly Button resumeButton = new() { Text = "ה&משך המרה", AutoSize = true, AccessibleDescription = "F5", Enabled = false };
+    readonly Button stopButton = new() { Text = "&עצור", AutoSize = true, AccessibleDescription = "Escape", Enabled = false };
+    readonly Button settingsButton = new() { Text = "הגד&רות", AutoSize = true, AccessibleDescription = "F2" };
+    readonly TextBox status = new() { ReadOnly = true, Dock = DockStyle.Top, AccessibleName = "מצב", BackColor = SystemColors.Window, TabStop = true };
+    readonly TextBox textView = new()
+    {
+        ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, WordWrap = true,
+        AccessibleName = "טקסט המסמך", BackColor = SystemColors.Window, MaxLength = int.MaxValue, HideSelection = false
+    };
+
+    PageSource? source;
+    string?[] pages = [];
+    CancellationTokenSource? cts;
+    bool Busy => cts != null;
+
+    public MainForm(string[] args)
+    {
+        Text = AppName;
+        RightToLeft = RightToLeft.Yes;
+        RightToLeftLayout = true;
+        Font = new Font("Arial", 14);
+        Size = new Size(1000, 750);
+        StartPosition = FormStartPosition.CenterScreen;
+        KeyPreview = true;
+        AllowDrop = true;
+
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(6) };
+        bar.Controls.AddRange([openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton]);
+        Controls.Add(textView);
+        Controls.Add(status);
+        Controls.Add(bar);
+
+        openButton.Click += (_, _) => ChooseFiles();
+        saveButton.Click += (_, _) => SaveAs();
+        copyButton.Click += (_, _) => CopyAll();
+        resumeButton.Click += async (_, _) => await RunAsync();
+        stopButton.Click += (_, _) => cts?.Cancel();
+        settingsButton.Click += (_, _) => ShowSettings();
+        DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        DragDrop += async (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] files) await OpenAsync(files); };
+
+        Shown += async (_, _) =>
+        {
+            SetStatus("פתחו קובץ עם Control+O. אפשר לבחור PDF סרוק או כמה צילומי עמודים ביחד.", speak: false);
+            if (string.IsNullOrWhiteSpace(settings.ActiveKey) && !ShowSettings()) return;
+            if (args.Length > 0) await OpenAsync(args);
+            else openButton.Focus();
+        };
+        FormClosing += (_, e) =>
+        {
+            if (Busy && Ask("ההמרה עדיין רצה. לסגור בכל זאת?") != DialogResult.Yes) e.Cancel = true;
+            else cts?.Cancel();
+        };
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        switch (keyData)
+        {
+            case Keys.Control | Keys.O: ChooseFiles(); return true;
+            case Keys.Control | Keys.S: if (saveButton.Enabled) SaveAs(); return true;
+            case Keys.F5: if (resumeButton.Enabled) resumeButton.PerformClick(); return true;
+            case Keys.F2: ShowSettings(); return true;
+            case Keys.Escape: if (Busy) { cts!.Cancel(); return true; } break;
+            case Keys.F1: ShowHelp(); return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    bool ShowSettings()
+    {
+        using var f = new SettingsForm(settings);
+        return f.ShowDialog(this) == DialogResult.OK;
+    }
+
+    void ChooseFiles()
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Title = "בחירת קובץ להמרה",
+            Filter = "PDF או תמונות|*.pdf;*.jpg;*.jpeg;*.png;*.webp;*.bmp|כל הקבצים|*.*",
+            Multiselect = true,
+        };
+        if (dlg.ShowDialog(this) == DialogResult.OK) _ = OpenAsync(dlg.FileNames);
+    }
+
+    async Task OpenAsync(string[] files)
+    {
+        if (Busy)
+        {
+            if (Ask("ההמרה הנוכחית עדיין רצה. לעצור אותה ולפתוח קובץ חדש?") != DialogResult.Yes) return;
+            cts?.Cancel();
+            while (Busy) await Task.Delay(100);
+        }
+        if (string.IsNullOrWhiteSpace(settings.ActiveKey) && !ShowSettings()) return;
+
+        try
+        {
+            SetStatus("פותח את הקובץ...");
+            source = await Task.Run(() => new PageSource(files));
+        }
+        catch (Exception ex)
+        {
+            ShowError("לא הצלחתי לפתוח את הקובץ. " + ex.Message);
+            return;
+        }
+        if (source.Count == 0) { ShowError("לא נמצאו עמודים בקובץ."); return; }
+        pages = new string?[source.Count];
+        Text = $"{AppName} - {source.DisplayName}";
+        textView.Text = "";
+        await RunAsync();
+    }
+
+    async Task RunAsync()
+    {
+        if (source == null || Busy) return;
+        var engine = CreateEngine();
+        if (engine == null) return;
+
+        cts = new CancellationTokenSource();
+        var ct = cts.Token;
+        UpdateButtons();
+        bool focusedText = pages.Any(p => p != null);
+        int total = pages.Length;
+        string? stopReason = null;
+        var lastCall = DateTime.MinValue;
+        var minGap = settings.Engine == EngineKind.Gemini ? TimeSpan.FromSeconds(4) : TimeSpan.Zero;
+
+        try
+        {
+            for (int i = 0; i < total; i++)
+            {
+                if (pages[i] != null) continue;
+                SetStatus($"ממיר עמוד {i + 1} מתוך {total}", speak: i == 0 || (i + 1) % 5 == 0 || !focusedText);
+                byte[] jpeg = await Task.Run(() => source.GetPageJpeg(i), ct);
+
+                for (int attempt = 1; ; attempt++)
+                {
+                    var wait = minGap - (DateTime.Now - lastCall);
+                    if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+                    lastCall = DateTime.Now;
+                    try
+                    {
+                        pages[i] = await engine.ReadPageAsync(jpeg, ct);
+                        break;
+                    }
+                    catch (RetryLaterException ex) when (attempt < 20)
+                    {
+                        var delay = ex.Delay ?? TimeSpan.FromSeconds(Math.Min(10 * Math.Pow(2, attempt - 1), 120));
+                        SetStatus($"{ex.Message} ממתין {Math.Ceiling(delay.TotalSeconds)} שניות ומנסה שוב את עמוד {i + 1}.", speak: attempt == 1);
+                        await Task.Delay(delay, ct);
+                    }
+                    catch (RetryLaterException ex)
+                    {
+                        throw new StopException(ex.Message + " ניסיתי הרבה פעמים בלי הצלחה. אפשר להמשיך מאוחר יותר עם F5.");
+                    }
+                }
+
+                RefreshText();
+                if (!focusedText)
+                {
+                    focusedText = true;
+                    textView.Focus();
+                    textView.Select(0, 0);
+                    Announcer.Say(textView, $"עמוד {i + 1} מוכן. אפשר להתחיל לקרוא בזמן שהשאר ממשיך.");
+                }
+            }
+        }
+        catch (OperationCanceledException) { stopReason = "ההמרה נעצרה."; }
+        catch (StopException ex) { stopReason = ex.Message; }
+        catch (Exception ex) { stopReason = "קרתה שגיאה: " + ex.Message; }
+        finally
+        {
+            cts.Dispose();
+            cts = null;
+            UpdateButtons();
+        }
+
+        int done = pages.Count(p => p != null);
+        if (stopReason != null)
+        {
+            SetStatus($"{stopReason} הומרו {done} מתוך {total} עמודים. להמשך: F5.", speak: false);
+            ShowError($"{stopReason}\n\nהומרו {done} מתוך {total} עמודים. הטקסט שכבר הומר נשאר. כדי להמשיך מאותו מקום לוחצים F5.");
+            return;
+        }
+
+        string msg = $"ההמרה הסתיימה. {total} עמודים.";
+        if (settings.AutoSaveWord)
+        {
+            var saved = AutoSave();
+            msg += saved != null ? $" נשמר קובץ וורד בשם {Path.GetFileName(saved)} בתיקייה {Path.GetDirectoryName(saved)}." : " לא הצלחתי לשמור אוטומטית, אפשר לשמור עם Control+S.";
+        }
+        SetStatus(msg, speak: false);
+        Announcer.Say(textView, msg, important: true);
+    }
+
+    IOcrEngine? CreateEngine()
+    {
+        string key = settings.ActiveKey;
+        if (string.IsNullOrWhiteSpace(key)) { if (!ShowSettings()) return null; key = settings.ActiveKey; }
+        return settings.Engine == EngineKind.Gemini
+            ? new GeminiEngine(key, settings.GeminiModel)
+            : new ClaudeEngine(key, settings.ClaudeModel);
+    }
+
+    void RefreshText()
+    {
+        var sb = new StringBuilder();
+        for (int i = 0; i < pages.Length; i++)
+        {
+            if (pages[i] == null) continue;
+            sb.Append(Export.PageHeadingPrefix).Append(i + 1).Append("\r\n");
+            sb.Append(pages[i]!.Replace("\r\n", "\n").Replace("\n", "\r\n")).Append("\r\n\r\n");
+        }
+        // Keep the reader's place: text is only added at the end, so the caret position stays valid.
+        int start = textView.SelectionStart, length = textView.SelectionLength;
+        textView.Text = sb.ToString();
+        textView.Select(Math.Min(start, textView.TextLength), length);
+        textView.ScrollToCaret();
+        UpdateButtons();
+    }
+
+    void UpdateButtons()
+    {
+        bool any = pages.Any(p => p != null);
+        saveButton.Enabled = any;
+        copyButton.Enabled = any;
+        stopButton.Enabled = Busy;
+        resumeButton.Enabled = !Busy && source != null && pages.Any(p => p == null);
+    }
+
+    string? AutoSave()
+    {
+        if (source == null) return null;
+        string name = Path.GetFileNameWithoutExtension(source.BaseFilePath) + " - טקסט";
+        foreach (var dir in new[] { Path.GetDirectoryName(source.BaseFilePath), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) })
+        {
+            if (string.IsNullOrEmpty(dir)) continue;
+            try
+            {
+                string path = Path.Combine(dir, name + ".docx");
+                for (int n = 2; File.Exists(path); n++) path = Path.Combine(dir, $"{name} ({n}).docx");
+                Export.SaveWord(path, pages);
+                return path;
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    void SaveAs()
+    {
+        using var dlg = new SaveFileDialog
+        {
+            Title = "שמירת הטקסט",
+            Filter = "מסמך Word|*.docx|קובץ טקסט|*.txt",
+            FileName = source == null ? "טקסט" : Path.GetFileNameWithoutExtension(source.BaseFilePath) + " - טקסט",
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            if (dlg.FilterIndex == 2) Export.SaveText(dlg.FileName, pages);
+            else Export.SaveWord(dlg.FileName, pages);
+            Announcer.Say(textView, "הקובץ נשמר.", important: true);
+        }
+        catch (Exception ex) { ShowError("השמירה נכשלה. " + ex.Message); }
+    }
+
+    void CopyAll()
+    {
+        if (textView.TextLength == 0) return;
+        Clipboard.SetText(textView.Text);
+        Announcer.Say(textView, "כל הטקסט הועתק.", important: true);
+    }
+
+    void ShowHelp() => MessageBox.Show(this,
+        "Control+O פתיחת קובץ. אפשר לבחור PDF סרוק או כמה צילומים ביחד.\n" +
+        "התוכנה ממירה עמוד אחרי עמוד. אפשר להתחיל לקרוא כשהעמוד הראשון מוכן.\n" +
+        "בתחילת כל עמוד יש שורה \"עמוד\" ומספר.\n" +
+        "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
+        "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
+        "F2 הגדרות, שם בוחרים מנוע ומכניסים מפתח.",
+        "עזרה", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
+
+    void SetStatus(string text, bool speak = true)
+    {
+        status.Text = text;
+        if (speak) Announcer.Say(status, text);
+    }
+
+    void ShowError(string text) =>
+        MessageBox.Show(this, text, AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, Rtl);
+
+    DialogResult Ask(string text) =>
+        MessageBox.Show(this, text, AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2, Rtl);
+}

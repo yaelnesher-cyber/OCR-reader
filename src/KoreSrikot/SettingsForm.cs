@@ -1,0 +1,95 @@
+using System.Diagnostics;
+
+namespace KoreSrikot;
+
+public class SettingsForm : Form
+{
+    readonly Settings settings;
+    readonly RadioButton geminiRadio = new() { Text = "&Gemini של גוגל: חינם, עם הגבלת קצב", AutoSize = true };
+    readonly RadioButton claudeRadio = new() { Text = "&Claude: בתשלום לפי עמוד, הכי מדויק", AutoSize = true };
+    readonly TextBox geminiKey = new() { Width = 420, AccessibleName = "מפתח Gemini" };
+    readonly TextBox claudeKey = new() { Width = 420, AccessibleName = "מפתח Claude" };
+    readonly CheckBox autoSave = new() { Text = "לשמור &קובץ וורד אוטומטית בסוף ההמרה, ליד הקובץ המקורי", AutoSize = true };
+
+    public SettingsForm(Settings settings)
+    {
+        this.settings = settings;
+        Text = "הגדרות";
+        RightToLeft = RightToLeft.Yes;
+        RightToLeftLayout = true;
+        Font = new Font("Arial", 12);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = false;
+        StartPosition = FormStartPosition.CenterParent;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(12);
+
+        var engineBox = new GroupBox { Text = "מנוע ההמרה", AutoSize = true, Dock = DockStyle.Fill };
+        var engineFlow = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill };
+        engineFlow.Controls.AddRange([geminiRadio, claudeRadio]);
+        engineBox.Controls.Add(engineFlow);
+
+        var privacy = new TextBox
+        {
+            ReadOnly = true, Multiline = true, Width = 560, Height = 110, TabStop = true, BackColor = SystemColors.Window,
+            AccessibleName = "הסבר על המנועים",
+            Text = "Gemini בחינם: צריך רק חשבון גוגל, בלי כרטיס אשראי. גוגל רשאית להשתמש בתוכן כדי לשפר את השירותים שלה, ולכן לא מכניסים מסמכים אישיים. מגיל 18 בלבד. "
+                 + "Claude: משלמים לבד לפי שימוש, בערך 3 סנט לעמוד, דרך חשבון ב-platform.claude.com. התוכן לא משמש לאימון."
+        };
+
+        var getGemini = new Button { Text = "קבלת מפתח Gemini חינם באתר של גוגל", AutoSize = true };
+        getGemini.Click += (_, _) => OpenUrl("https://aistudio.google.com/apikey");
+        var getClaude = new Button { Text = "קבלת מפתח Claude באתר של Anthropic", AutoSize = true };
+        getClaude.Click += (_, _) => OpenUrl("https://platform.claude.com/settings/keys");
+
+        var ok = new Button { Text = "אישור", DialogResult = DialogResult.OK, AutoSize = true };
+        var cancel = new Button { Text = "ביטול", DialogResult = DialogResult.Cancel, AutoSize = true };
+        ok.Click += (_, _) => SaveAndClose();
+        AcceptButton = ok;
+        CancelButton = cancel;
+
+        var grid = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        // Label directly before its text box in tab order gives the box its spoken name.
+        grid.Controls.Add(engineBox);
+        grid.Controls.Add(privacy);
+        grid.Controls.Add(new Label { Text = "מפתח &Gemini:", AutoSize = true });
+        grid.Controls.Add(geminiKey);
+        grid.Controls.Add(getGemini);
+        grid.Controls.Add(new Label { Text = "מפתח C&laude:", AutoSize = true });
+        grid.Controls.Add(claudeKey);
+        grid.Controls.Add(getClaude);
+        grid.Controls.Add(autoSave);
+        var buttons = new FlowLayoutPanel { AutoSize = true };
+        buttons.Controls.AddRange([ok, cancel]);
+        grid.Controls.Add(buttons);
+        Controls.Add(grid);
+
+        geminiRadio.Checked = settings.Engine == EngineKind.Gemini;
+        claudeRadio.Checked = settings.Engine == EngineKind.Claude;
+        geminiKey.Text = settings.GeminiKey;
+        claudeKey.Text = settings.ClaudeKey;
+        autoSave.Checked = settings.AutoSaveWord;
+    }
+
+    void SaveAndClose()
+    {
+        var engine = claudeRadio.Checked ? EngineKind.Claude : EngineKind.Gemini;
+        string key = engine == EngineKind.Gemini ? geminiKey.Text : claudeKey.Text;
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            MessageBox.Show(this, engine == EngineKind.Gemini ? "צריך להדביק מפתח Gemini." : "צריך להדביק מפתח Claude.", "חסר מפתח",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
+            DialogResult = DialogResult.None;
+            (engine == EngineKind.Gemini ? geminiKey : claudeKey).Focus();
+            return;
+        }
+        settings.Engine = engine;
+        settings.GeminiKey = geminiKey.Text;
+        settings.ClaudeKey = claudeKey.Text;
+        settings.AutoSaveWord = autoSave.Checked;
+        settings.Save();
+    }
+
+    static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+}

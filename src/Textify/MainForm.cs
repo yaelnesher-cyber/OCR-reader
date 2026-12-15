@@ -330,7 +330,7 @@ public class MainForm : Form
             if (file != null && file != lastFile) sb.Append("קובץ: ").Append(file).Append("\r\n\r\n");
             lastFile = file;
             sb.Append(heading).Append("\r\n");
-            sb.Append(text.Replace("\n", "\r\n")).Append("\r\n\r\n");
+            sb.Append(Bidi.MarkLines(text).Replace("\n", "\r\n")).Append("\r\n\r\n");
         }
         // Keep the reader's place: text is only added at the end, so the caret position stays valid.
         int start = textView.SelectionStart, length = textView.SelectionLength;

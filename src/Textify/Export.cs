@@ -48,7 +48,7 @@ public static class Export
         {
             if (file != null) { sb.AppendLine("קובץ: " + file); sb.AppendLine(); }
             sb.AppendLine(heading);
-            sb.AppendLine(text);
+            sb.AppendLine(Bidi.MarkLines(text));
             sb.AppendLine();
         }
         File.WriteAllText(path, sb.ToString(), new UTF8Encoding(true));
@@ -79,8 +79,15 @@ public static class Export
         // and the default alignment of a right-to-left paragraph is already the right edge.
         var pPr = new ParagraphProperties(new BiDi());
         if (style != null) pPr.PrependChild(new ParagraphStyleId { Val = style });
-        var run = new Run(new RunProperties(new RightToLeftText()), new Text(text) { Space = SpaceProcessingModeValues.Preserve });
-        return new Paragraph(pPr, run);
+        var para = new Paragraph(pPr);
+        // Hebrew pieces are right-to-left runs; math and English are left-to-right runs, wrapped in an embedding
+        // so that signs, brackets and numbers keep their order inside the right-to-left paragraph.
+        foreach (var (piece, ltr) in Bidi.Split(text))
+        {
+            var t = new Text(ltr ? Bidi.LRE + piece + Bidi.PDF : piece) { Space = SpaceProcessingModeValues.Preserve };
+            para.Append(ltr ? new Run(t) : new Run(new RunProperties(new RightToLeftText()), t));
+        }
+        return para;
     }
 
     static void AddStyles(MainDocumentPart main)

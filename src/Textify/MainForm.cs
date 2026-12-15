@@ -116,7 +116,7 @@ public class MainForm : Form
         if (stream != null)
         {
             var img = Image.FromStream(stream);
-            int h = 70;
+            int h = 110;
             footer.Controls.Add(new PictureBox
             {
                 Image = img, SizeMode = PictureBoxSizeMode.Zoom, Height = h, Width = img.Width * h / Math.Max(img.Height, 1),

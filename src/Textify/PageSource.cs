@@ -1,7 +1,7 @@
 using PDFtoImage;
 using SkiaSharp;
 
-namespace KoreSrikot;
+namespace Textify;
 
 /// <summary>Turns the files the user chose (one PDF, or several photos) into a list of page images.</summary>
 public class PageSource

@@ -7,7 +7,7 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Beta.Messages;
 
-namespace KoreSrikot;
+namespace Textify;
 
 /// <summary>A temporary failure (busy server, per-minute limit). The caller waits and tries again.</summary>
 public class RetryLaterException(string message, TimeSpan? delay) : Exception(message)

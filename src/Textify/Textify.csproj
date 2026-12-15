@@ -8,10 +8,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <AssemblyName>KoreSrikot</AssemblyName>
-    <Product>קורא סריקות</Product>
-    <Version>0.6.0</Version>
+    <AssemblyName>Textify</AssemblyName>
+    <Product>Textify</Product>
+    <Company>מגדלאור</Company>
+    <Version>0.7.0</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\*.png" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="*" />
     <PackageReference Include="PDFtoImage" Version="*" />

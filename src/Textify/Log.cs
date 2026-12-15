@@ -1,10 +1,10 @@
-namespace KoreSrikot;
+namespace Textify;
 
-/// <summary>Small diagnostic log in %APPDATA%\KoreSrikot\log.txt, kept under 200 KB. Never contains keys or page text.</summary>
+/// <summary>Small diagnostic log in %APPDATA%\Textify\log.txt, kept under 200 KB. Never contains keys or page text.</summary>
 public static class Log
 {
     static readonly object Gate = new();
-    public static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KoreSrikot", "log.txt");
+    public static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Textify", "log.txt");
 
     public static void Write(string message)
     {

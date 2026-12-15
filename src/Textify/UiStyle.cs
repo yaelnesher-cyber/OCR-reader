@@ -1,4 +1,4 @@
-namespace KoreSrikot;
+namespace Textify;
 
 /// <summary>Large coloured button that draws its own text, so the text stays readable in every state
 /// (Windows draws disabled text in dark grey, which was unreadable on dark colours).

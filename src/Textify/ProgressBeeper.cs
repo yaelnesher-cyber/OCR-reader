@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace KoreSrikot;
+namespace Textify;
 
 /// <summary>Beeps while a conversion runs. The closer to the end, the faster and higher the beeps,
 /// so someone who can't see the screen can hear how far it got.

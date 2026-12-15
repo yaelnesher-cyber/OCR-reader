@@ -1,10 +1,11 @@
 using System.Text;
 
-namespace KoreSrikot;
+namespace Textify;
 
 public class MainForm : Form
 {
-    const string AppName = "קורא סריקות";
+    const string AppName = "Textify";
+    const string Tagline = "מגדלאור - רואים אחרת";
     const MessageBoxOptions Rtl = MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign;
 
     readonly Settings settings = Settings.Load();
@@ -55,6 +56,7 @@ public class MainForm : Form
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
         bar.Controls.AddRange([openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton]);
         Controls.Add(textView);
+        Controls.Add(BuildFooter());
         Controls.Add(savedLink);
         Controls.Add(progress);
         Controls.Add(status);
@@ -104,6 +106,29 @@ public class MainForm : Form
             case Keys.Control | Keys.NumPad0: ChangeTextSize(0); return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    /// <summary>Bottom strip with the Migdal Or logo (if the image is embedded as Assets/logo.png) and the tagline.</summary>
+    Control BuildFooter()
+    {
+        var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(10), WrapContents = false };
+        using var stream = typeof(MainForm).Assembly.GetManifestResourceStream("logo.png");
+        if (stream != null)
+        {
+            var img = Image.FromStream(stream);
+            int h = 70;
+            footer.Controls.Add(new PictureBox
+            {
+                Image = img, SizeMode = PictureBoxSizeMode.Zoom, Height = h, Width = img.Width * h / Math.Max(img.Height, 1),
+                AccessibleName = "הלוגו של מגדלאור", AccessibleRole = AccessibleRole.Graphic, Margin = new Padding(6)
+            });
+        }
+        footer.Controls.Add(new Label
+        {
+            Text = Tagline, AutoSize = true, Font = new Font("Arial", 22, FontStyle.Bold), ForeColor = UiStyle.Blue,
+            Anchor = AnchorStyles.None, Margin = new Padding(12, 18, 12, 6), AccessibleName = Tagline
+        });
+        return footer;
     }
 
     const int MinTextSize = 12, MaxTextSize = 72, DefaultTextSize = 26;
@@ -396,7 +421,7 @@ public class MainForm : Form
         "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
         "Control ופלוס מגדיל את הטקסט, Control ומינוס מקטין, Control ואפס מחזיר לגודל הרגיל.\n" +
         "F2 הגדרות, שם מכניסים מפתח, בודקים צליל ואפשר לכבות את הצפצופים.",
-        "עזרה", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
+        $"{AppName}. {Tagline}", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
 
     void SetStatus(string text, bool speak = true)
     {

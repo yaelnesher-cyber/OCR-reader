@@ -1,4 +1,4 @@
-namespace KoreSrikot;
+namespace Textify;
 
 static class Program
 {

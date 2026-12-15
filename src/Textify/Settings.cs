@@ -2,11 +2,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace KoreSrikot;
+namespace Textify;
 
 public enum EngineKind { Gemini, Claude }
 
-/// <summary>Settings stored per Windows user in %APPDATA%\KoreSrikot. API keys are encrypted with DPAPI.</summary>
+/// <summary>Settings stored per Windows user in %APPDATA%\Textify. API keys are encrypted with DPAPI.</summary>
 public class Settings
 {
     public EngineKind Engine { get; set; } = EngineKind.Gemini;
@@ -18,13 +18,21 @@ public class Settings
     public int TextSize { get; set; } = 26;
     public bool ProgressBeeps { get; set; } = true;
 
-    static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KoreSrikot");
+    static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Textify");
+    // Versions up to 0.6 were called KoreSrikot and kept settings there.
+    static string OldDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KoreSrikot");
     static string FilePath => Path.Combine(Dir, "settings.json");
 
     public static Settings Load()
     {
         try
         {
+            string oldFile = Path.Combine(OldDir, "settings.json");
+            if (!File.Exists(FilePath) && File.Exists(oldFile))
+            {
+                Directory.CreateDirectory(Dir);
+                File.Copy(oldFile, FilePath);
+            }
             if (File.Exists(FilePath))
                 return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
         }

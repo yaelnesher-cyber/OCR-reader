@@ -1,4 +1,4 @@
-using KoreSrikot;
+using Textify;
 // Usage: SmokeTest <outdir> <file>...  Renders every page to JPEG and writes a Word and a text file.
 var outDir = args[0];
 var src = new PageSource(args.Skip(1).ToArray());

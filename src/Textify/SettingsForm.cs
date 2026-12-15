@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace KoreSrikot;
+namespace Textify;
 
 public class SettingsForm : Form
 {

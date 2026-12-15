@@ -1,6 +1,6 @@
 using System.Windows.Forms.Automation;
 
-namespace KoreSrikot;
+namespace Textify;
 
 /// <summary>Speaks short messages through the running screen reader (NVDA, JAWS, Narrator) using UI Automation notifications.</summary>
 public static class Announcer

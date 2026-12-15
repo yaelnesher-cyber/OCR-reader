@@ -7,8 +7,8 @@ public class SettingsForm : Form
     readonly Settings settings;
     readonly RadioButton geminiRadio = new() { Text = "&Gemini של גוגל: חינם, עם הגבלת קצב", AutoSize = true };
     readonly RadioButton claudeRadio = new() { Text = "&Claude: בתשלום לפי עמוד, הכי מדויק", AutoSize = true };
-    readonly TextBox geminiKey = new() { Width = 800, AccessibleName = "מפתח Gemini" };
-    readonly TextBox claudeKey = new() { Width = 800, AccessibleName = "מפתח Claude" };
+    readonly TextBox geminiKey = new() { Width = 900, AccessibleName = "מפתח Gemini" };
+    readonly TextBox claudeKey = new() { Width = 900, AccessibleName = "מפתח Claude" };
     readonly CheckBox autoSave = new() { Text = "לשמור &קובץ וורד אוטומטית בסוף ההמרה, ליד הקובץ המקורי", AutoSize = true };
 
     public SettingsForm(Settings settings)
@@ -17,7 +17,7 @@ public class SettingsForm : Form
         Text = "הגדרות";
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
-        Font = new Font("Arial", 18);
+        Font = new Font("Arial", 20);
         Padding = new Padding(20);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
@@ -32,7 +32,7 @@ public class SettingsForm : Form
 
         var privacy = new TextBox
         {
-            ReadOnly = true, Multiline = true, Width = 800, Height = 190, TabStop = true, BackColor = SystemColors.Window,
+            ReadOnly = true, Multiline = true, Width = 900, Height = 230, TabStop = true, BackColor = SystemColors.Window,
             AccessibleName = "הסבר על המנועים",
             Text = "Gemini בחינם: צריך רק חשבון גוגל, בלי כרטיס אשראי. גוגל רשאית להשתמש בתוכן כדי לשפר את השירותים שלה, ולכן לא מכניסים מסמכים אישיים. מגיל 18 בלבד. "
                  + "Claude: משלמים לבד לפי שימוש, בערך 3 סנט לעמוד, דרך חשבון ב-platform.claude.com. התוכן לא משמש לאימון."
@@ -46,6 +46,10 @@ public class SettingsForm : Form
         var ok = new Button { Text = "אישור", DialogResult = DialogResult.OK, AutoSize = true, Padding = new Padding(20, 6, 20, 6) };
         var cancel = new Button { Text = "ביטול", DialogResult = DialogResult.Cancel, AutoSize = true, Padding = new Padding(20, 6, 20, 6) };
         ok.Click += (_, _) => SaveAndClose();
+        UiStyle.Button(getGemini, UiStyle.Blue, 20);
+        UiStyle.Button(getClaude, UiStyle.Purple, 20);
+        UiStyle.Button(ok, UiStyle.Green, 20);
+        UiStyle.Button(cancel, UiStyle.Gray, 20);
         AcceptButton = ok;
         CancelButton = cancel;
 

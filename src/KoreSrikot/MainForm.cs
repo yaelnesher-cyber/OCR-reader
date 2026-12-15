@@ -31,13 +31,17 @@ public class MainForm : Form
         Text = AppName;
         RightToLeft = RightToLeft.Yes;
         RightToLeftLayout = true;
-        Font = new Font("Arial", 18);
+        Font = new Font("Arial", 22);
         Size = new Size(1300, 900);
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Maximized;
-        textView.Font = new Font("Arial", 22);
-        foreach (var b in new[] { openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton })
-        { b.Padding = new Padding(10, 6, 10, 6); b.Margin = new Padding(6); }
+        UiStyle.Button(openButton, UiStyle.Blue, 22);
+        UiStyle.Button(saveButton, UiStyle.Green, 22);
+        UiStyle.Button(copyButton, UiStyle.Purple, 22);
+        UiStyle.Button(resumeButton, UiStyle.Teal, 22);
+        UiStyle.Button(stopButton, UiStyle.Red, 22);
+        UiStyle.Button(settingsButton, UiStyle.Gray, 22);
+        ApplyTextSize();
         KeyPreview = true;
         AllowDrop = true;
 
@@ -80,8 +84,34 @@ public class MainForm : Form
             case Keys.F2: ShowSettings(); return true;
             case Keys.Escape: if (Busy) { cts!.Cancel(); return true; } break;
             case Keys.F1: ShowHelp(); return true;
+            case Keys.Control | Keys.Oemplus:
+            case Keys.Control | Keys.Shift | Keys.Oemplus:
+            case Keys.Control | Keys.Add: ChangeTextSize(+2); return true;
+            case Keys.Control | Keys.OemMinus:
+            case Keys.Control | Keys.Subtract: ChangeTextSize(-2); return true;
+            case Keys.Control | Keys.D0:
+            case Keys.Control | Keys.NumPad0: ChangeTextSize(0); return true;
         }
         return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    const int MinTextSize = 12, MaxTextSize = 72, DefaultTextSize = 26;
+
+    void ApplyTextSize()
+    {
+        int size = Math.Clamp(settings.TextSize, MinTextSize, MaxTextSize);
+        textView.Font = new Font("Arial", size);
+        status.Font = new Font("Arial", Math.Max(size - 4, MinTextSize));
+    }
+
+    /// <summary>Control+plus / Control+minus change the text size, Control+0 resets it. The size is remembered.</summary>
+    void ChangeTextSize(int delta)
+    {
+        settings.TextSize = delta == 0 ? DefaultTextSize : Math.Clamp(settings.TextSize + delta, MinTextSize, MaxTextSize);
+        settings.Save();
+        ApplyTextSize();
+        textView.ScrollToCaret();
+        Announcer.Say(textView, $"גודל טקסט {settings.TextSize}");
     }
 
     bool ShowSettings()
@@ -296,6 +326,7 @@ public class MainForm : Form
         "בתחילת כל עמוד יש שורה \"עמוד\" ומספר.\n" +
         "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
         "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
+        "Control ופלוס מגדיל את הטקסט, Control ומינוס מקטין, Control ואפס מחזיר לגודל הרגיל.\n" +
         "F2 הגדרות, שם בוחרים מנוע ומכניסים מפתח.",
         "עזרה", MessageBoxButtons.OK, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1, Rtl);
 

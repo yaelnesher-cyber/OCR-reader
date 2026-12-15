@@ -42,10 +42,11 @@ public static class Export
 
     static Paragraph Para(string text, string? style)
     {
-        // In a right-to-left paragraph Word treats "left"/"right" as start/end, so no alignment is set: BiDi alone aligns it to the right.
+        // Right-to-left paragraph. No w:jc on purpose: in a bidi paragraph Word swaps left/right (jc="right" shows on the left),
+        // and the default alignment of a right-to-left paragraph is already the right edge.
         var pPr = new ParagraphProperties(new BiDi());
         if (style != null) pPr.PrependChild(new ParagraphStyleId { Val = style });
-        var run = new Run(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+        var run = new Run(new RunProperties(new RightToLeftText()), new Text(text) { Space = SpaceProcessingModeValues.Preserve });
         return new Paragraph(pPr, run);
     }
 

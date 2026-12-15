@@ -14,6 +14,7 @@ public class MainForm : Form
     readonly ColorButton copyButton = new() { Text = "&העתק הכל", AutoSize = true, Enabled = false };
     readonly ColorButton resumeButton = new() { Text = "ה&משך המרה", AutoSize = true, AccessibleDescription = "F5", Enabled = false };
     readonly ColorButton stopButton = new() { Text = "&עצור", AutoSize = true, AccessibleDescription = "Escape", Enabled = false };
+    readonly ColorButton muteButton = new() { AutoSize = true, AccessibleDescription = "Control+M" };
     readonly ColorButton settingsButton = new() { Text = "הגד&רות", AutoSize = true, AccessibleDescription = "F2" };
     readonly TextBox status = new() { ReadOnly = true, Dock = DockStyle.Top, AccessibleName = "מצב", BackColor = SystemColors.Window, TabStop = true };
     readonly ProgressBar progress = new() { Dock = DockStyle.Top, Height = 36, Minimum = 0, Maximum = 1, AccessibleName = "התקדמות ההמרה", Visible = false };
@@ -49,12 +50,14 @@ public class MainForm : Form
         resumeButton.Style(UiStyle.Teal, 22);
         stopButton.Style(UiStyle.Red, 22);
         settingsButton.Style(UiStyle.Gray, 22);
+        muteButton.Style(UiStyle.Blue, 22);
+        UpdateMuteButton();
         ApplyTextSize();
         KeyPreview = true;
         AllowDrop = true;
 
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
-        bar.Controls.AddRange([openButton, saveButton, copyButton, resumeButton, stopButton, settingsButton]);
+        bar.Controls.AddRange([openButton, saveButton, copyButton, resumeButton, stopButton, muteButton, settingsButton]);
         Controls.Add(textView);
         Controls.Add(BuildFooter());
         Controls.Add(savedLink);
@@ -68,12 +71,14 @@ public class MainForm : Form
         copyButton.Click += (_, _) => CopyAll();
         resumeButton.Click += async (_, _) => await RunAsync();
         stopButton.Click += (_, _) => cts?.Cancel();
-        settingsButton.Click += (_, _) => ShowSettings();
+        settingsButton.Click += (_, _) => { ShowSettings(); UpdateMuteButton(); };
+        muteButton.Click += (_, _) => ToggleSound();
         DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
         DragDrop += async (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] files) await OpenAsync(files); };
 
         Shown += async (_, _) =>
         {
+            ProgressBeeper.WarmUp();
             SetStatus("פתחו קובץ עם Control+O. אפשר לבחור PDF סרוק או כמה צילומי עמודים ביחד.", speak: false);
             if (string.IsNullOrWhiteSpace(settings.ActiveKey) && !ShowSettings()) return;
             if (args.Length > 0) await OpenAsync(args);
@@ -93,6 +98,7 @@ public class MainForm : Form
             case Keys.Control | Keys.O: ChooseFiles(); return true;
             case Keys.Control | Keys.S: if (saveButton.Enabled) SaveAs(); return true;
             case Keys.Control | Keys.Enter: if (savedPath != null) OpenSaved(); return true;
+            case Keys.Control | Keys.M: ToggleSound(); return true;
             case Keys.F5: if (resumeButton.Enabled) resumeButton.PerformClick(); return true;
             case Keys.F2: ShowSettings(); return true;
             case Keys.Escape: if (Busy) { cts!.Cancel(); return true; } break;
@@ -149,6 +155,16 @@ public class MainForm : Form
         textView.ScrollToCaret();
         Announcer.Say(textView, $"גודל טקסט {settings.TextSize}");
     }
+
+    void ToggleSound()
+    {
+        settings.ProgressBeeps = !settings.ProgressBeeps;
+        settings.Save();
+        UpdateMuteButton();
+        Announcer.Say(muteButton, settings.ProgressBeeps ? "צלילי ההתקדמות פועלים" : "צלילי ההתקדמות מושתקים", important: true);
+    }
+
+    void UpdateMuteButton() => muteButton.Text = settings.ProgressBeeps ? "הש&תק צליל" : "הפעל &צליל";
 
     bool ShowSettings()
     {
@@ -213,7 +229,7 @@ public class MainForm : Form
         progress.Maximum = total;
         progress.Value = pages.Count(p => p != null);
         progress.Visible = true;
-        var beeper = settings.ProgressBeeps ? new ProgressBeeper() : null;
+        var beeper = new ProgressBeeper(() => settings.ProgressBeeps);
         if (beeper != null) beeper.Fraction = (double)progress.Value / total;
 
         try
@@ -418,6 +434,7 @@ public class MainForm : Form
         "בתחילת כל עמוד יש שורה \"עמוד\" ומספר.\n" +
         "בסוף ההמרה נשמר קובץ וורד בשם \"המרת טקסט\" ותאריך בתיקיית ההורדות. Control+Enter פותח אותו.\n" +
         "Control+S שמירה כקובץ וורד או טקסט. בוורד כל עמוד הוא כותרת, ואפשר לעבור בין עמודים עם המקש H.\n" +
+        "Control+M משתיק את צלילי ההתקדמות או מפעיל אותם שוב.\n" +
         "Escape עצירה. F5 המשך מהעמוד שבו נעצרה ההמרה.\n" +
         "Control ופלוס מגדיל את הטקסט, Control ומינוס מקטין, Control ואפס מחזיר לגודל הרגיל.\n" +
         "F2 הגדרות, שם מכניסים מפתח, בודקים צליל ואפשר לכבות את הצפצופים.",

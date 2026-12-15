@@ -7,32 +7,59 @@ namespace Textify;
 /// The tone is a short generated WAV played through the normal sound output (Console.Beep is silent on many PCs).</summary>
 public sealed class ProgressBeeper : IDisposable
 {
-    volatile bool running = true;
+    // Played from a WinForms timer on the window's own thread: the sound test in settings (played from that thread)
+    // was the only thing Yael could hear reliably; tones from a background thread came and went.
+    readonly System.Windows.Forms.Timer timer = new();
+    readonly Func<bool> enabled;
     double fraction;
-    readonly Thread thread;
+    byte[]? current; // the buffer must stay alive while an async sound plays
 
-    public ProgressBeeper()
+    /// <param name="enabled">Checked before every beep, so the mute button works in the middle of a conversion.</param>
+    public ProgressBeeper(Func<bool> enabled)
     {
-        thread = new Thread(Loop) { IsBackground = true, Name = "ProgressBeeper" };
-        thread.Start();
+        this.enabled = enabled;
+        timer.Tick += (_, _) => Beep();
+        timer.Interval = 2500;
+        timer.Start();
+        Beep();
     }
 
     /// <summary>0 at the start, 1 when all pages are done.</summary>
-    public double Fraction { set => Interlocked.Exchange(ref fraction, Math.Clamp(value, 0, 1)); }
+    public double Fraction { set => fraction = Math.Clamp(value, 0, 1); }
 
-    void Loop()
+    void Beep()
     {
-        while (running)
+        timer.Interval = (int)(2500 - 2100 * fraction);   // every 2.5 seconds at the start, every 0.4 seconds near the end
+        if (!enabled()) return;
+        int pitch = (int)(440 + 560 * fraction);           // rising tone, 440 to 1000 Hz
+        try
         {
-            double f = Volatile.Read(ref fraction);
-            int interval = (int)(2500 - 2100 * f);   // every 2.5 seconds at the start, every 0.4 seconds near the end
-            int pitch = (int)(440 + 560 * f);        // rising tone, 440 to 1000 Hz
-            Play(pitch, 90);
-            for (int waited = 90; waited < interval && running; waited += 50) Thread.Sleep(50);
+            using var wav = Tone(pitch, 90);
+            current = wav.ToArray();
+            if (!PlaySound(current, IntPtr.Zero, SND_MEMORY | SND_ASYNC | SND_NODEFAULT))
+                Log.Write($"PlaySound (beep) failed, Windows error {Marshal.GetLastWin32Error()}");
         }
+        catch (Exception ex) { Log.Write("Beep exception: " + ex.Message); }
     }
 
-    const uint SND_SYNC = 0x0000, SND_NODEFAULT = 0x0002, SND_MEMORY = 0x0004;
+    public void Dispose()
+    {
+        timer.Stop();
+        timer.Dispose();
+    }
+
+    /// <summary>Plays a silent sample once at start-up, so the sound system is ready before the first beep.</summary>
+    public static void WarmUp()
+    {
+        try
+        {
+            using var wav = Tone(440, 30, volume: 0);
+            PlaySound(wav.ToArray(), IntPtr.Zero, SND_MEMORY | SND_SYNC | SND_NODEFAULT);
+        }
+        catch (Exception ex) { Log.Write("Sound warm-up failed: " + ex.Message); }
+    }
+
+    const uint SND_SYNC = 0x0000, SND_ASYNC = 0x0001, SND_NODEFAULT = 0x0002, SND_MEMORY = 0x0004;
 
     [DllImport("winmm.dll", SetLastError = true)]
     static extern bool PlaySound(byte[] sound, IntPtr module, uint flags);
@@ -75,5 +102,4 @@ public sealed class ProgressBeeper : IDisposable
         return ms;
     }
 
-    public void Dispose() => running = false;
 }

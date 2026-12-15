@@ -14,4 +14,3 @@ for (int i = 0; i < Math.Min(src.Count, 3); i++)
 texts.Add(null);
 Export.SaveWord(Path.Combine(outDir, "out.docx"), texts);
 Export.SaveText(Path.Combine(outDir, "out.txt"), texts);
-using (var wav = ProgressBeeper.Tone(720, 200)) File.WriteAllBytes(Path.Combine(outDir, "tone.wav"), wav.ToArray());

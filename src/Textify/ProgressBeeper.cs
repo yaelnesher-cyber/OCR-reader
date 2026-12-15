@@ -13,6 +13,7 @@ public sealed class ProgressBeeper : IDisposable
     readonly Func<bool> enabled;
     double fraction;
     byte[]? current; // the buffer must stay alive while an async sound plays
+    readonly AudioStream? stream = AudioStream.Open(); // keeps the sound device awake; null means fall back to PlaySound
 
     /// <param name="enabled">Checked before every beep, so the mute button works in the middle of a conversion.</param>
     public ProgressBeeper(Func<bool> enabled)
@@ -32,6 +33,7 @@ public sealed class ProgressBeeper : IDisposable
         timer.Interval = (int)(2500 - 2100 * fraction);   // every 2.5 seconds at the start, every 0.4 seconds near the end
         if (!enabled()) return;
         int pitch = (int)(440 + 560 * fraction);           // rising tone, 440 to 1000 Hz
+        if (stream != null) { stream.Beep(pitch, 90); return; }
         try
         {
             using var wav = Tone(pitch, 90);
@@ -46,6 +48,7 @@ public sealed class ProgressBeeper : IDisposable
     {
         timer.Stop();
         timer.Dispose();
+        stream?.Dispose();
     }
 
     /// <summary>Plays a silent sample once at start-up, so the sound system is ready before the first beep.</summary>
